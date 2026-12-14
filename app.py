@@ -412,7 +412,21 @@ for col, (short, full) in zip(ex_cols, EXAMPLES.items()):
 if go:
     st.session_state.pop("result", None)
     feed = st.container()
-    st.session_state.result = build(st.session_state.idea.strip(), model, max_rounds, stepper, feed)
+    try:
+        st.session_state.result = build(st.session_state.idea.strip(), model, max_rounds, stepper, feed)
+    except ollama.ResponseError as e:
+        code = getattr(e, "status_code", "?")
+        hint = {
+            401: "The API key is wrong. Check OLLAMA_API_KEY in the app's Secrets.",
+            403: "Your plan can't use this model. Pick another model in the sidebar.",
+            404: "This model isn't available. Pick another model in the sidebar.",
+            429: "Usage limit reached. Wait a while, or pick a smaller model.",
+        }.get(code, "Pick another model in the sidebar and try again.")
+        st.error(f"**Model error ({code}):** {e.error}\n\n{hint}", icon=":material/error:")
+        st.stop()
+    except Exception as e:
+        st.error(f"**Couldn't reach the model:** {e}", icon=":material/error:")
+        st.stop()
     st.rerun()
 
 # -------------------------------------------------------------- results ---
