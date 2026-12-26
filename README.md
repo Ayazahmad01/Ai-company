@@ -2,6 +2,8 @@
   <img src="docs/project-cover.svg" alt="AI Software Company project cover" width="100%">
 </div>
 
+[![Offline Python tests](https://github.com/Ayazahmad01/Ai-company/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ayazahmad01/Ai-company/actions/workflows/ci.yml)
+
 # AI Software Company
 
 **A multi-agent prototype that turns a simple idea into Python code, executable tests and delivery notes.**
