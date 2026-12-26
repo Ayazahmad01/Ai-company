@@ -1,3 +1,7 @@
+<div align="center">
+  <img src="docs/project-cover.svg" alt="AI Software Company project cover" width="100%">
+</div>
+
 # AI Software Company
 
 **A multi-agent prototype that turns a simple idea into Python code, executable tests and delivery notes.**
