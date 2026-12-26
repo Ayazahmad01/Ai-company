@@ -6,19 +6,15 @@ Runs locally with Ollama.
 Run:  streamlit run app.py
 """
 
-import json
 import os
-import re
-import subprocess
-import sys
-import tempfile
 import time
 
 import ollama
 import streamlit as st
 
+from runner_support import extract_code, run_in_sandbox, run_tests
+
 DEFAULT_MODEL = "qwen2.5-coder:3b"
-RUN_TIMEOUT = 20
 
 EXAMPLES = {
     "Grade calculator": "A student grade calculator",
@@ -173,11 +169,6 @@ def ask(model, system_prompt, user_prompt):
     return reply["message"]["content"]
 
 
-def extract_code(text):
-    blocks = re.findall(r"```(?:python|py)?\s*\n(.*?)```", text, re.DOTALL)
-    return max(blocks, key=len).strip() if blocks else text.strip()
-
-
 def model_ready(model):
     if CLOUD:
         return model in cloud_models()
@@ -186,54 +177,6 @@ def model_ready(model):
         return True
     except Exception:
         return False
-
-
-# ----------------------------------------------------------- safe runner ---
-
-RUNNER = r'''
-import json, sys, traceback
-results = []
-try:
-    import test_solution as t
-except Exception:
-    print("__LOAD_ERROR__"); traceback.print_exc(); sys.exit(2)
-for name, fn in list(vars(t).items()):
-    if name.startswith("test_") and callable(fn):
-        try:
-            fn(); results.append({"name": name, "ok": True, "error": ""})
-        except Exception as e:
-            tb = traceback.extract_tb(e.__traceback__)
-            line = tb[-1].lineno if tb else "?"
-            msg = (type(e).__name__ + ": " + str(e)).strip().rstrip(":")
-            results.append({"name": name, "ok": False, "error": f"{msg} (line {line})"})
-print("__RESULTS__" + json.dumps(results))
-'''
-
-
-def run_in_sandbox(files, command):
-    with tempfile.TemporaryDirectory() as folder:
-        for name, content in files.items():
-            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
-                f.write(content)
-        try:
-            r = subprocess.run([sys.executable] + command, cwd=folder, capture_output=True,
-                               text=True, timeout=RUN_TIMEOUT, stdin=subprocess.DEVNULL)
-            return r.stdout, r.stderr, False
-        except subprocess.TimeoutExpired:
-            return "", "", True
-
-
-def run_tests(code, tests):
-    out, err, timed_out = run_in_sandbox(
-        {"solution.py": code, "test_solution.py": tests, "runner.py": RUNNER}, ["runner.py"])
-    if timed_out:
-        return [], f"Stopped after {RUN_TIMEOUT}s (endless loop or input())."
-    if "__RESULTS__" in out:
-        results = json.loads(out.split("__RESULTS__", 1)[1].strip())
-        lines = [("PASS  " if r["ok"] else "FAIL  ") + r["name"] + ("" if r["ok"] else "  ->  " + r["error"])
-                 for r in results]
-        return results, "\n".join(lines) or "No tests found."
-    return [], "Code failed to load:\n" + (err or out).strip()[-1500:]
 
 
 # --------------------------------------------------------------- agents ---

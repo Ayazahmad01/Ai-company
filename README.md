@@ -87,7 +87,9 @@ The CLI saves generated work under `projects/<app_name>/`. The web application i
 
 | File | Purpose |
 | --- | --- |
-| [app.py](app.py) | Current Streamlit interface, build orchestration, test runner and downloads. |
+| [app.py](app.py) | Current Streamlit interface, build orchestration and downloads. |
+| [runner_support.py](runner_support.py) | Code extraction, bounded subprocess runner and test-result parsing. |
+| [tests/](tests/) | Offline regression tests with mocked execution. |
 | [company.py](company.py) | Terminal workflow, agent prompts, iterative generation and saved project files. |
 | [app_old.py](app_old.py) | Earlier interface retained in the repository. |
 | [requirements.txt](requirements.txt) | Streamlit and Ollama Python dependencies. |
@@ -117,7 +119,13 @@ For a demonstration in an isolated environment:
 4. Check whether the final status is delivered or incomplete. Inspect the actual result rather than assuming all tests pass.
 5. Review the generated files before using them.
 
-The repository does not include a committed automated regression suite for the orchestrator. No new model execution, generated-code execution or test pass is claimed by this documentation update.
+Run the offline regression suite without Ollama, network calls, or generated Python execution:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The tests mock subprocess results to cover successful/failed assertions, malformed runner reports, timeouts, empty tests and code extraction. They do not establish the security or correctness of generated apps.
 
 ## Safety and limitations
 
