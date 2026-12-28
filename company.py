@@ -119,11 +119,34 @@ def run_tests(folder: Path, timeout: int = 20) -> dict:
     except subprocess.TimeoutExpired:
         return {"error": f"Tests took longer than {timeout}s (infinite loop, or input() "
                          "running outside main()?)"}
+    except OSError as exc:
+        return {"error": f"Could not start test runner: {exc}"}
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "No output").strip()[-800:]
+        return {"error": f"Test runner exited with code {proc.returncode}: {detail}"}
     lines = [l for l in proc.stdout.strip().splitlines() if l.startswith("{")]
     if not lines:
         return {"error": (proc.stderr or proc.stdout or "No output")[-800:]}
-    data = json.loads(lines[-1])
-    if "results" in data and not data["results"]:
+    try:
+        data = json.loads(lines[-1])
+        if not isinstance(data, dict):
+            raise ValueError("Expected report object")
+        if "error" in data:
+            if "results" in data or not isinstance(data["error"], str) or not data["error"]:
+                raise ValueError("Unexpected error report")
+            return data
+        results = data.get("results")
+        if not isinstance(results, list) or any(
+            not isinstance(r, dict)
+            or not isinstance(r.get("test"), str)
+            or not isinstance(r.get("passed"), bool)
+            or (not r["passed"] and not isinstance(r.get("error"), str))
+            for r in results
+        ):
+            raise ValueError("Unexpected test results")
+    except (json.JSONDecodeError, ValueError):
+        return {"error": "Test runner returned malformed results."}
+    if not results:
         return {"error": "No test_ functions were found."}
     return data
 
@@ -138,7 +161,9 @@ def summarize(res: dict) -> str:
 
 
 def all_passed(res: dict) -> bool:
-    return "results" in res and all(r["passed"] for r in res["results"])
+    results = res.get("results")
+    return ("error" not in res and isinstance(results, list) and bool(results)
+            and all(isinstance(r, dict) and r.get("passed") is True for r in results))
 
 
 # ----------------------------------------------------------------- the company
